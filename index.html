@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Event Hub (Enterprise)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <div id="authSection" class="container mt-5" style="max-width: 400px;">
+        <div class="card shadow p-4">
+            <h3 class="text-center mb-4">🎉 Campus Event Hub</h3>
+            <div class="mb-3">
+                <label class="form-label">Your Name</label>
+                <input type="text" id="usernameInput" class="form-control" placeholder="e.g., Mahfuz">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Account Type</label>
+                <select id="roleInput" class="form-select">
+                    <option value="student">🎓 Student</option>
+                    <option value="organizer">💼 Event Organizer</option>
+                </select>
+            </div>
+            <button class="btn btn-primary w-100" onclick="login()">Login / Register</button>
+        </div>
+    </div>
+
+    <div id="appSection" class="d-none">
+        <nav class="navbar navbar-dark bg-dark mb-4">
+            <div class="container d-flex justify-content-between">
+                <span class="navbar-brand mb-0 h1">🎉 Campus Event Hub</span>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="text-white bg-secondary px-2 py-1 rounded small fw-bold text-capitalize" id="userDisplay"></span>
+                    <a href="create-event.html" class="btn btn-success btn-sm d-none" id="createEventBtn">Create Event</a>
+                    <button class="btn btn-outline-danger btn-sm" onclick="logout()">Logout</button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div id="studentReminders" class="alert alert-info d-none mb-4">
+                <h5>🔔 Your Schedule Reminders:</h5>
+                <ul id="reminderList" class="mb-0"></ul>
+            </div>
+
+            <h2 class="mb-4">Upcoming Campus Events</h2>
+            <div class="row row-cols-1 row-cols-md-3 g-4" id="eventContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = JSON.parse(localStorage.getItem('currentUser')) || null;
+
+        async function login() {
+            const name = document.getElementById('usernameInput').value.trim();
+            const role = document.getElementById('roleInput').value;
+            if (!name) return alert("Please enter your name");
+
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, role })
+            });
+
+            if (response.ok) {
+                currentUser = await response.json();
+                localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                initDashboard();
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            currentUser = null;
+            document.getElementById('authSection').classList.remove('d-none');
+            document.getElementById('appSection').classList.add('d-none');
+        }
+
+        function initDashboard() {
+            if (!currentUser) return;
+            document.getElementById('authSection').classList.add('d-none');
+            document.getElementById('appSection').classList.remove('d-none');
+            document.getElementById('userDisplay').innerText = `${currentUser.name} (${currentUser.role})`;
+            
+            if (currentUser.role === 'organizer') {
+                document.getElementById('createEventBtn').classList.remove('d-none');
+                document.getElementById('studentReminders').classList.add('d-none');
+            } else {
+                document.getElementById('createEventBtn').classList.add('d-none');
+                document.getElementById('studentReminders').classList.remove('d-none');
+            }
+            loadEvents();
+        }
+
+        async function loadEvents() {
+            const response = await fetch('/api/events');
+            const events = await response.json();
+            const container = document.getElementById('eventContainer');
+            const reminderList = document.getElementById('reminderList');
+            
+            container.innerHTML = '';
+            if (currentUser.role === 'student') reminderList.innerHTML = '';
+
+            let registeredCount = 0;
+
+            events.forEach(event => {
+                const isRegistered = event.attendees.includes(currentUser.name);
+                
+                // Track Student Reminders
+                if (currentUser.role === 'student' && isRegistered) {
+                    registeredCount++;
+                    reminderList.innerHTML += `<li><strong>${event.title}</strong> is scheduled at 📍 ${event.venue} on 📅 ${event.date}.</li>`;
+                }
+
+                // Setup Actions based on role
+                let actionMarkup = '';
+                if (currentUser.role === 'student') {
+                    actionMarkup = isRegistered 
+                        ? `<button class="btn btn-success w-100" disabled>✅ Registered</button>`
+                        : `<button class="btn btn-primary w-100" onclick="registerForEvent('${event._id}')" ${event.capacity <= 0 ? 'disabled' : ''}>
+                            ${event.capacity <= 0 ? 'Fully Booked' : '🎟️ Register for Event'}
+                           </button>`;
+                } else {
+                    // Organizer View: Attendance Roster Tracking
+                    actionMarkup = `
+                        <div class="mt-2 bg-dark p-2 rounded text-white small">
+                            <strong>📋 Attendance Roster (${event.attendees.length}):</strong>
+                            <div class="text-truncate text-secondary">${event.attendees.join(', ') || 'None yet'}</div>
+                        </div>`;
+                }
+
+                container.innerHTML += `
+                    <div class="col">
+                        <div class="card h-100 shadow-sm">
+                            <div class="card-body d-flex flex-column">
+                                <h5 class="card-title text-primary">${event.title}</h5>
+                                <p class="card-text mb-1"><strong>📅 Date:</strong> ${event.date}</p>
+                                <p class="card-text mb-1"><strong>📍 Location:</strong> ${event.venue}</p>
+                                <p class="card-text mb-3"><strong>👥 Capacity:</strong> ${event.capacity} seats left</p>
+                                ${actionMarkup}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            if (currentUser.role === 'student' && registeredCount === 0) {
+                reminderList.innerHTML = `<li class="text-muted">You haven't registered for any event schedules yet.</li>`;
+            }
+        }
+
+        async function registerForEvent(eventId) {
+            const response = await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ eventId, studentName: currentUser.name })
+            });
+
+            if (response.ok) {
+                loadEvents();
+            } else {
+                alert("Registration failed.");
+            }
+        }
+
+        // Auto-login check on page boot
+        if (currentUser) initDashboard();
+    </script>
+</body>
+</html>

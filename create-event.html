@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Campus Event</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <nav class="navbar navbar-dark bg-dark mb-4">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1">🛠️ Organizer Dashboard</span>
+            <a href="index.html" class="btn btn-outline-light btn-sm">View Public Events</a>
+        </div>
+    </nav>
+
+    <div class="container" style="max-width: 500px;">
+        <div class="card shadow-sm p-4">
+            <h3 class="mb-4 text-center">Create New Event</h3>
+            
+            <form id="eventForm">
+                <div class="mb-3">
+                    <label class="form-label">Event Title</label>
+                    <input type="text" id="eventTitle" class="form-control" placeholder="e.g., Hackathon 2026" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Date</label>
+                    <input type="date" id="eventDate" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Campus Location</label>
+                    <input type="text" id="eventVenue" class="form-control" placeholder="e.g., Student Center Room 201" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Maximum Capacity</label>
+                    <input type="number" id="eventCapacity" class="form-control" placeholder="e.g., 50" required>
+                </div>
+                <button type="submit" class="btn btn-success w-100">Publish Event</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('eventForm').addEventListener('submit', async (e) => {
+            e.preventDefault(); // Prevents the webpage from reloading automatically
+
+            // 1. Gather all the information the user typed in
+            const eventData = {
+                title: document.getElementById('eventTitle').value,
+                date: document.getElementById('eventDate').value,
+                venue: document.getElementById('eventVenue').value,
+                capacity: document.getElementById('eventCapacity').value
+            };
+
+            // 2. Send this data down the wire to our Backend Server API
+            const response = await fetch('/api/events', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(eventData)
+            });
+
+            // 3. Check if the server successfully saved it
+            if (response.ok) {
+                alert('Success! Event published to the server.');
+                document.getElementById('eventForm').reset(); // Clear the form fields
+            } else {
+                alert('Oops, something went wrong sending the data.');
+            }
+        });
+    </script>
+
+</body>
+</html>
